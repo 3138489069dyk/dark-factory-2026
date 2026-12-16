@@ -39,7 +39,7 @@ class Handler(BaseHTTPRequestHandler):
             raw = self._body()
             parts = urlsplit(self.path)
             status, payload = self.server.api.handle(
-                method, parts.path, dict(parse_qsl(parts.query)), self.headers, raw)
+                method, parts.path, self._query(parts.query), self.headers, raw)
         except Failure as refusal:
             status, payload = refusal.status, refusal.body
         except Exception:  # pylint: disable=broad-exception-caught
@@ -47,6 +47,16 @@ class Handler(BaseHTTPRequestHandler):
             status = 500
             payload = {"error": {"code": "internal", "message": "the request could not be served"}}
         self._answer(status, payload)
+
+    @staticmethod
+    def _query(text: str) -> dict:
+        """The query parameters. A blank `as_of` stays present so the API refuses it; every
+        other blank parameter is absent, as it was in the earlier stages."""
+        query = {}
+        for name, value in parse_qsl(text, keep_blank_values=True):
+            if value != "" or name == "as_of":
+                query[name] = value
+        return query
 
     def _body(self) -> bytes:
         length = self.headers.get("Content-Length")
